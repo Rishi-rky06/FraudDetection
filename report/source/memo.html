@@ -1,0 +1,40 @@
+<!DOCTYPE html><html lang=en><meta charset=utf-8><title>memo</title><style>@page{size:A4;margin:15mm 17mm}body{font:10.3pt/1.42 'Segoe UI',system-ui,sans-serif;color:#191919;margin:0}
+h1{font-size:18pt;margin:0 0 2pt}h2{font-size:12pt;margin:11pt 0 3pt}p{margin:0 0 5pt}ul{margin:0 0 5pt;padding-left:15pt}li{margin:1.5pt 0}
+table{border-collapse:collapse;width:100%;margin:3pt 0 6pt;font-size:9.4pt}th,td{text-align:left;padding:2.6pt 6pt 2.6pt 0;border-bottom:.6pt solid #ddd;vertical-align:top}
+th{color:#555;font-weight:600}.n{text-align:right;padding-right:14pt;font-variant-numeric:tabular-nums}.by{color:#666}a{color:#1757ac;text-decoration:none}h2{break-after:avoid}tr{break-inside:avoid}</style><body><h1>One Person, Many Phones: assumptions and honest results</h1><p class=by>Team name · TB-___</p>
+<p><b>In short:</b> we find groups of loan applications run by one cheat, without punishing honest people who share a phone.
+On an outside dataset it never trained on, the detector scores 86 out of 100. Its main blind spot is rings that leave no trace except a bank branch.</p>
+<h2>1. What we assumed</h2>
+<table><tr><th>Assumption</th><th>Public source</th></tr>
+<tr><td>Rings use many phones and SIMs</td><td>Delhi Police: 11 fraudulent loans, 13 phones and 18 SIMs recovered (<a href="https://the420.in/cyber-fraudsters-use-ai-generated-videos-to-bypass-kyc-take-11-loans-three-arrested/">The420</a>)</td></tr>
+<tr><td>Fraud accounts cluster at some branches</td><td>CBI: about 8.5 lakh mule accounts in just over 700 branches (<a href="https://upstox.com/news/business-news/latest-updates/over-8-5-lakh-mule-accounts-in-700-bank-branches-used-by-cyber-criminals-cbi/article-176190">Upstox</a>)</td></tr>
+<tr><td>Honest families share phones</td><td>63.6% of women own a mobile phone, NFHS-6 (<a href="https://www.thenewsminute.com/news/womens-internet-use-nearly-doubles-but-access-gaps-remain">The News Minute</a>)</td></tr>
+<tr><td>Phones change owners</td><td>About 20 million used phones traded in India in 2024 (<a href="https://www.idc.com/resource-center/blog/from-discard-to-demand-the-growing-popularity-of-used-smartphones/">IDC</a>)</td></tr>
+<tr><td>No contacts, call logs or SMS</td><td><a href="https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12848">RBI Digital Lending Directions, 2025</a></td></tr></table>
+<p><b>Our guesses:</b> the share of applications in rings (2.5% to 9%), ring sizes, and how often honest people share. We found no published Indian rate
+for loan-application rings, so we vary these values in every training world. The full list is in <i>generator/ASSUMPTIONS.md</i>.</p>
+<h2>2. Results on new data</h2>
+<table><tr><th>Data</th><th class=n>Score</th><th class=n>Members caught*</th><th class=n>Ring precision</th><th class=n>Ring recall</th></tr>
+<tr><td>Our generator, hard setting</td><td class=n>99.5</td><td class=n>100%</td><td class=n>100%</td><td class=n>98%</td></tr>
+<tr><td>Second generator, imitating other teams</td><td class=n>96.3</td><td class=n>97%</td><td class=n>97%</td><td class=n>95%</td></tr>
+<tr><td><b>Outside data: TravelFraudBench</b></td><td class=n>85.7</td><td class=n>91%</td><td class=n>80%</td><td class=n>80%</td></tr></table>
+<p>*At the 2% false-alarm line. The first two rows are fresh files, but from generators the detector also trained on. <b>Only the outside row is truly foreign</b>,
+and it has just 20 rings, so treat it as a rough figure.</p><p><b>The lesson that changed our design:</b> trained only on our own generator, the detector scored 99 on our data but 79 on the
+second generator and 76 on the outside data. Adding the second generator to training raised the outside score to 86. We treat 86 as closer to the truth than 99.</p>
+<p><a href="https://huggingface.co/datasets/bsajja7/travel-fraud-graphs">TravelFraudBench</a> (Bhavana Sajja, 2026, MIT licence) is synthetic travel fraud. We treated its devices,
+IP addresses and cards as phones, SIMs and accounts. It has no names or times, so only shared IDs could help.</p>
+<h2>3. Attacks hidden from training</h2>
+<p>We removed one attack family from training, then tested on it. Some families resemble each other, so a hidden one is not always completely new.</p>
+<table><tr><th>Hidden attack</th><th class=n>Members caught</th><th class=n>Whole rings found</th><th>Hidden attack</th><th class=n>Members caught</th><th class=n>Whole rings found</th></tr>
+<tr><td>Many people, one account</td><td class=n>100%</td><td class=n>97%</td><td>One phone, many SIMs</td><td class=n>100%</td><td class=n>100%</td></tr><tr><td>Chain</td><td class=n>100%</td><td class=n>100%</td><td>Slow, over weeks</td><td class=n>100%</td><td class=n>65%</td></tr><tr><td>Ghost: no shared ID</td><td class=n>95%</td><td class=n>68%</td><td>Shared phone</td><td class=n>100%</td><td class=n>100%</td></tr><tr><td>Shared account</td><td class=n>100%</td><td class=n>100%</td><td>Shared SIM</td><td class=n>100%</td><td class=n>44%</td></tr><tr><td>Two IDs shared</td><td class=n>100%</td><td class=n>100%</td><td>Pools of phones and accounts</td><td class=n>100%</td><td class=n>100%</td></tr><tr><td>Long chain</td><td class=n>100%</td><td class=n>93%</td><td>Names re-spelled only</td><td class=n>100%</td><td class=n>80%</td></tr><tr><td>Same branch and pin only</td><td class=n>53%</td><td class=n>50%</td><td>A third of the ring hidden</td><td class=n>80%</td><td class=n>86%</td></tr><tr><td>One account, very slow</td><td class=n>100%</td><td class=n>100%</td></tr></table>
+<p>Where members are caught but whole rings are not (shared SIM, slow rings), we split or merged the ring: the right people were flagged, in the wrong groups.</p>
+<h2>4. In real time</h2>
+<p>run.py sees the whole file. A live app does not, so we also scored each application using only the earlier ones (two worlds, 69 rings, 548 members).
+The 1st member of a ring is never caught, the 2nd is held 42% of the time, the 3rd 80%, and the 5th or later 95%. Overall 74% of members were held before payout,
+and 2 of 600 sampled honest people. One decision took about half a second, and 2.9 seconds at worst. Our stated budget is 5 seconds.</p>
+<h2>5. Who gets hurt, and what we miss</h2>
+<ul><li><b>Honest people held:</b> 0.5% (255 of 47,259) on our hard worlds. Families sharing a phone: 1.3%. Shop customers: 0.7%.</li>
+<li><b>Worst case:</b> an honest person whose old phone was later used by a ring. We wrongly held 25 of 38. A held person should be verified, not rejected.</li>
+<li><b>Fairness:</b> the detector checks whether names and towns match, never which ones they are. At the 2% line, honest people with names on our Muslim name list were flagged 1.6% of the time and others 2.1%: a small gap, not against them. Real data would need its own check.</li>
+<li><b>We miss:</b> rings that share only a branch and pin (53% of members caught when hidden from training), and lone cheats, because we need at least two linked applications.</li>
+<li><b>Unrealistic:</b> all training data is synthetic, IDs are never missing, and separate rings never share anything. Real results will be lower.</li></ul></body></html>

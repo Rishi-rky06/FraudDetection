@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ring view</title>
+<style>
+:root{color-scheme:light;--page:#f6f6f4;--card:#fff;--ink:#191919;--soft:#666;--line:#e2e2de;--pick:#eef4fc;
+--device_id:#257de0;--sim_hash:#f47230;--payout_account_hash:#00b894;--ifsc:#666;--bad:#dc3c3d;--good:#0aac23}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#101010;--card:#191919;--ink:#efefef;--soft:#9c9c9c;
+--line:#303030;--pick:#1d2a3a;--device_id:#338ced;--sim_hash:#e76624;--payout_account_hash:#00a888;--ifsc:#9c9c9c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.45 system-ui,"Segoe UI",sans-serif}
+header{padding:18px 24px 14px;display:flex;gap:8px 28px;align-items:baseline;flex-wrap:wrap}
+h1{font-size:20px;margin:0}
+header p{margin:0;color:var(--soft)}
+main{display:grid;grid-template-columns:270px minmax(0,1fr);gap:16px;padding:0 24px 24px;align-items:start}
+nav,article{background:var(--card);border:1px solid var(--line);border-radius:10px}
+nav{max-height:calc(100vh - 90px);overflow:auto;position:sticky;top:12px}
+nav h2{font-size:14px;margin:0;padding:12px 14px 6px;color:var(--soft);font-weight:600}
+nav button{display:block;width:100%;text-align:left;border:0;border-left:3px solid transparent;background:none;color:inherit;
+font:inherit;padding:8px 14px;cursor:pointer}
+nav button:hover{background:var(--page)}
+nav button[aria-current=true]{background:var(--pick);border-left-color:var(--device_id)}
+nav small{display:block;color:var(--soft);font-size:13.5px}
+article{padding:20px 24px}
+.verdict{display:flex;gap:12px;align-items:center;font-size:24px;font-weight:650;line-height:1.25;margin:0 0 4px}
+.badge{flex:none;width:30px;height:30px;border-radius:50%;color:#fff;display:grid;place-items:center;font-size:18px;font-weight:700;background:var(--bad)}
+.ok .badge{background:#07801a}
+.sub{color:var(--soft);margin:0 0 14px}
+ul{margin:0 0 6px;padding-left:20px;font-size:17px}
+li{margin:3px 0}
+.scroll{overflow-x:auto;margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+svg{display:block;min-width:640px;width:100%;max-width:860px;height:auto}
+svg text{fill:var(--ink);font:14px system-ui,"Segoe UI",sans-serif}
+svg .t{fill:var(--soft);font-size:12.5px}
+svg .link{fill:none;stroke-width:2;transition:opacity .12s}
+svg.on .link,svg.on g{opacity:.15}
+svg.on .hot{opacity:1!important}
+svg g{cursor:default;transition:opacity .12s}
+.do{margin:14px 0 0;padding:10px 14px;background:var(--page);border-radius:8px}
+details{margin-top:14px}
+summary{cursor:pointer;color:var(--soft)}
+table{border-collapse:collapse;font-size:14px;margin-top:8px;white-space:nowrap}
+th,td{text-align:left;padding:5px 14px 5px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+th{color:var(--soft);font-weight:600}
+@media (max-width:760px){main{grid-template-columns:minmax(0,1fr);padding:0 12px 16px}nav{position:static;max-height:230px}header{padding:14px 14px 10px}article{padding:16px}}
+</style>
+</head>
+<body>
+<header><h1>Ring view</h1><p id="top"></p></header>
+<main><nav id="list" aria-label="Groups"></nav><article id="card" aria-live="polite"></article></main>
+<script>
+const DATA=/*DATA*/null;
+const $=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+const S=(tag,at={},text)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const k in at)e.setAttribute(k,at[k]);if(text!=null)e.textContent=text;return e};
+const rupees=x=>'₹'+Math.round(x).toLocaleString('en-IN');
+const when=s=>new Date(s).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+const SHOW=14;
+function draw(g,ring){
+  const apps=g.apps.slice(0,SHOW),row=38,shared=g.shared.map(s=>({...s,all:s.who.length,who:s.who.filter(i=>i<SHOW)})).filter(s=>s.who.length);
+  const mid=s=>s.who.reduce((a,b)=>a+b,0)/s.who.length;shared.sort((a,b)=>mid(a)-mid(b));
+  const h=Math.max(apps.length*row,shared.length*46)+40,svg=S('svg',{viewBox:`0 0 860 ${h}`,role:'img','aria-label':'Applications on the left, joined to what they share on the right'});
+  const ay=i=>40+row*i+(h-40-apps.length*row)/2+row/2-6,sy=j=>40+(h-40)*(j+.5)/shared.length;
+  svg.append(S('text',{x:0,y:16,class:'t'},'Application'),S('text',{x:585,y:16,class:'t'},'What they share'));
+  const lines=[],left=apps.map((a,i)=>{const e=S('g');const alone=!shared.some(s=>s.who.includes(i));e.append(S('text',{x:0,y:ay(i)+1},a.name.length>26?a.name.slice(0,25)+'…':a.name),S('text',{x:0,y:ay(i)+16,class:'t'},when(a.ts)+' · '+rupees(a.amount)+(alone&&ring?' · matched by name or timing':'')),S('circle',{cx:300,cy:ay(i)+3,r:5,fill:'var(--ink)'}));return e});
+  const right=shared.map((s,j)=>{const c=`var(--${s.kind})`,y=sy(j);s.who.forEach(i=>{const p=S('path',{class:'link',d:`M300 ${ay(i)+3}C430 ${ay(i)+3} 430 ${y} 560 ${y}`,stroke:c});p.i=i;p.j=j;lines.push(p)});
+    const e=S('g');e.append(S('circle',{cx:560,cy:y,r:9,fill:c,stroke:'var(--card)','stroke-width':2}),S('text',{x:585,y:y},s.name),S('text',{x:585,y:y+16,class:'t'},'used by '+s.all));return e});
+  svg.append(...lines,...left,...right);
+  const hot=(f)=>{svg.classList.add('on');lines.forEach(p=>{if(f(p)){p.classList.add('hot');left[p.i].classList.add('hot');right[p.j].classList.add('hot')}})};
+  const cool=()=>{svg.classList.remove('on');svg.querySelectorAll('.hot').forEach(e=>e.classList.remove('hot'))};
+  left.forEach((e,i)=>{e.onmouseenter=()=>{hot(p=>p.i===i);e.classList.add('hot')};e.onmouseleave=cool});right.forEach((e,j)=>{e.onmouseenter=()=>hot(p=>p.j===j);e.onmouseleave=cool});
+  return svg;
+}
+function open(g,ring,button){
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b===button));
+  const n=g.apps.length,card=document.getElementById('card');card.className=ring?'':'ok';
+  const head=['Time','Name','Born','Pin','Branch','Amount','Channel','Application'];
+  card.replaceChildren(
+    $('p',{className:'verdict'},$('span',{className:'badge',ariaHidden:'true'},ring?'!':'✓'),ring?`${n} applications, probably 1 person or gang`:g.title+': cleared'),
+    $('p',{className:'sub'},ring?`${g.title} · ${rupees(g.money)} asked for · ${Math.min(99,g.sure)}% match with known ring patterns`:`${n} applications · ${rupees(g.money)} asked for · not held`),
+    $('ul',{},...g.reasons.map(r=>$('li',{textContent:r}))),
+    $('p',{className:'do'},ring?'Next step: hold the payout and verify each person by video call. Release anyone who checks out.':'Next step: none. Sharing alone is not fraud, so these people are paid as usual.'),
+    $('div',{className:'scroll'},draw(g,ring)));
+  if(n>SHOW)card.append($('p',{className:'sub',textContent:`Showing the first ${SHOW} of ${n}. The table lists all.`}));
+  const body=g.apps.map(a=>$('tr',{},...[when(a.ts),a.name,a.dob,a.pin_code,a.ifsc,rupees(a.amount),a.channel,a.application_id].map(v=>$('td',{textContent:v}))));
+  card.append($('details',{},$('summary',{textContent:'Show every application as a table'}),$('div',{style:'overflow-x:auto'},$('table',{},$('tr',{},...head.map(v=>$('th',{textContent:v}))),...body))));
+}
+const list=document.getElementById('list'),add=(g,ring)=>{const b=$('button',{type:'button'},ring?`${g.title}: ${g.apps.length} applications`:g.title,$('small',{textContent:ring?rupees(g.money)+' at risk':g.apps.length+' applications'}));b.onclick=()=>{open(g,ring,b);b.scrollIntoView({block:'nearest'});scrollTo(0,0)};list.append(b);return b};
+const held=DATA.rings.reduce((a,g)=>a+g.apps.length,0);
+document.getElementById('top').textContent=`${DATA.total.toLocaleString('en-IN')} applications checked · ${DATA.rings.length} rings found (${held} applications) · ${DATA.cleared_total} sharing groups cleared as honest`;
+list.append($('h2',{textContent:'Rings to check, biggest first'}));
+const buttons=DATA.rings.map(g=>add(g,true));
+if(DATA.cleared.length)list.append($('h2',{textContent:'Checked and cleared (examples)'}));
+buttons.push(...DATA.cleared.map(g=>add(g,false)));
+if(buttons.length)buttons[Math.min(buttons.length-1,+(location.hash.slice(1)||1)-1)].click();
+</script>
+</body>
+</html>
